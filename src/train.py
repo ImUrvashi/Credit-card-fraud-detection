@@ -1,4 +1,4 @@
-"""Train every algorithm x imbalance-strategy combination, score each"""
+"""Train and score every supported model and resampling strategy."""
 
 from pathlib import Path
 
@@ -24,7 +24,6 @@ TARGET_COL = "Class"
 MODELS_DIR = Path("models")
 RESULTS_PATH = Path("results/model_comparison.csv")
 
-
 def get_scores(model, X):
     """Probability/decision scores used for ROC-AUC and PR-AUC."""
     if hasattr(model, "predict_proba"):
@@ -48,10 +47,12 @@ def evaluate(y_true, y_pred, y_scores):
 
 
 def run_all(train_df, val_df):
+
     X_train_full = train_df[FEATURE_COLS]
     y_train_full = train_df[TARGET_COL]
     X_val = val_df[FEATURE_COLS]
     y_val = val_df[TARGET_COL]
+
 
     MODELS_DIR.mkdir(exist_ok=True)
     RESULTS_PATH.parent.mkdir(exist_ok=True)
@@ -66,9 +67,10 @@ def run_all(train_df, val_df):
             run_name = f"{model_name}__{strategy}"
             print(f"training {run_name} ...")
 
-            X_res, y_res = resample(X_train_full, y_train_full, strategy)
-            model = build_model(model_name, use_class_weight=(strategy == "class_weight"))
-            model.fit(X_res, y_res)
+            X_res, y_res = resample(X_train_full, y_train_full, strategy) 
+
+            model = build_model(model_name, use_class_weight=(strategy == "class_weight")) 
+            model.fit(X_res, y_res) 
 
             y_scores = get_scores(model, X_val)
             y_pred = model.predict(X_val)

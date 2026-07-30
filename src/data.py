@@ -1,4 +1,4 @@
-"""Load the raw Kaggle creditcard.csv, add a few features, and split it"""
+"""Prepare train, validation, and test data."""
 
 from pathlib import Path
 
@@ -35,13 +35,11 @@ def add_amount_features(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def split_data(df: pd.DataFrame, test_size=0.2, val_size=0.1, random_state=42):
-    """Stratified train/val/test split so the rare fraud class stays
-    proportionally represented in every split."""
+    """Split data while preserving the fraud ratio."""
     train_val_df, test_df = train_test_split(
         df, test_size=test_size, stratify=df["Class"], random_state=random_state
     )
-    
-    
+    # Rescale the validation fraction after the test split.
     relative_val_size = val_size / (1 - test_size)
     train_df, val_df = train_test_split(
         train_val_df,
@@ -50,6 +48,13 @@ def split_data(df: pd.DataFrame, test_size=0.2, val_size=0.1, random_state=42):
         random_state=random_state,
     )
     return train_df, val_df, test_df
+
+
+def build_explain_sample(df: pd.DataFrame, n_legit=2000, random_state=42) -> pd.DataFrame:
+    """Sample legitimate rows and keep every fraud row."""
+    fraud_df = df[df["Class"] == 1]
+    legit_df = df[df["Class"] == 0].sample(n=n_legit, random_state=random_state)
+    return pd.concat([fraud_df, legit_df]).sort_index()
 
 
 def prepare_data(raw_path: Path = RAW_PATH, processed_dir: Path = PROCESSED_DIR):
