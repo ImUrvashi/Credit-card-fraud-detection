@@ -1,4 +1,4 @@
-"""Wires the static cards built in layout.py to live user interaction."""
+"""Handle dashboard interactions."""
 
 import numpy as np
 from dash import Input, Output, State, callback, html
@@ -23,9 +23,7 @@ _val_scores = (
 
 _live_sim_sequence = dl.load_live_sim_sequence()
 
-
-
-
+# All embedding caches share the same sampled rows.
 _embedding_row_index = dl.load_embedding_cache("pca")["row_index"]
 
 
@@ -60,21 +58,18 @@ def update_importance(model_name, chart_type):
     Input("embedding-graph", "clickData"),
 )
 def update_transaction_detail(model_name, click_data):
-    """Shares the Feature Importance card's model dropdown — both cards"""
+    """Show SHAP values for the selected model and transaction."""
     shap_cache = dl.load_shap_cache(model_name)
 
     if click_data is None:
         row_position = dl.default_fraud_row_position(shap_cache, _val_df)
     else:
         point = click_data["points"][0]
-        
-        
-        
+        # Some Plotly traces use pointIndex instead of pointNumber.
         point_index = point.get("pointNumber", point.get("pointIndex"))
         clicked_original_index = _embedding_row_index[point_index]
         matches = np.where(shap_cache["row_index"] == clicked_original_index)[0]
-        
-        
+        # Fall back when the clicked row is outside the SHAP sample.
         row_position = int(matches[0]) if len(matches) else dl.default_fraud_row_position(shap_cache, _val_df)
 
     return fig.shap_waterfall_figure(shap_cache, row_position)
@@ -97,6 +92,15 @@ def update_threshold(threshold):
         f"{flagged:,} transactions flagged as fraud"
     )
     return fig.confusion_matrix_figure(_y_val, y_pred), metrics_text
+
+
+@callback(
+    Output("threshold-curve-graph", "figure"),
+    Input("threshold-slider", "value"),
+    Input("threshold-curve-type", "value"),
+)
+def update_threshold_curve(threshold, curve_type):
+    return fig.threshold_curve_figure(_y_val, _val_scores, threshold, curve_type)
 
 
 @callback(
