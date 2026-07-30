@@ -75,22 +75,32 @@ def fraud_by_hour_figure(df):
 
 
 def embedding_scatter_figure(cache, method):
-    df = pd.DataFrame(
-        {
-            "x": cache["coords"][:, 0],
-            "y": cache["coords"][:, 1],
-            "class": np.where(cache["y"] == 1, "Fraud", "Legit"),
-        }
+    """A single real trace (not px.scatter's per-category split) so a"""
+    point_colors = np.where(cache["y"] == 1, CLASS_COLOR_MAP["Fraud"], CLASS_COLOR_MAP["Legit"])
+    labels = np.where(cache["y"] == 1, "Fraud", "Legit")
+
+    fig = go.Figure(
+        go.Scatter(
+            x=cache["coords"][:, 0],
+            y=cache["coords"][:, 1],
+            mode="markers",
+            marker=dict(color=point_colors, opacity=0.6, size=7),
+            text=labels,
+            hovertemplate="%{text}<extra></extra>",
+            showlegend=False,
+        )
     )
-    fig = px.scatter(
-        df,
-        x="x",
-        y="y",
-        color="class",
-        color_discrete_map=CLASS_COLOR_MAP,
-        opacity=0.6,
-        title=f"{method.upper()} projection of transactions",
-    )
+    for class_name in ["Legit", "Fraud"]:
+        fig.add_trace(
+            go.Scatter(
+                x=[None],
+                y=[None],
+                mode="markers",
+                marker=dict(color=CLASS_COLOR_MAP[class_name], size=9),
+                name=class_name,
+            )
+        )
+    fig.update_layout(title=f"{method.upper()} projection of transactions", xaxis_title="x", yaxis_title="y")
     return fig
 
 
@@ -101,8 +111,18 @@ def feature_importance_figure(shap_cache, chart_type="bar"):
     ).sort_values("importance", ascending=True)
 
     if chart_type == "treemap":
-        fig = px.treemap(imp_df, path=["feature"], values="importance", title="Feature importance")
-        fig.update_traces(marker_colorscale=[[0, PALETTE["surface"]], [1, PALETTE["blue"]]])
+        
+        
+        
+        
+        fig = px.treemap(
+            imp_df,
+            path=["feature"],
+            values="importance",
+            color="importance",
+            color_continuous_scale=[[0, PALETTE["surface"]], [1, PALETTE["blue"]]],
+            title="Feature importance",
+        )
         return fig
 
     fig = px.bar(
