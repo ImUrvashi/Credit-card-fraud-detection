@@ -1,4 +1,4 @@
-"""Plotly figure builders shared between the static layout and the"""
+"""Build Plotly charts for the dashboard."""
 
 import numpy as np
 import pandas as pd
@@ -27,11 +27,7 @@ PALETTE = {
     "baseline": "#c3c2b7",
 }
 
-
-
-
-
-
+# Blue/red keeps fraud and legit distinct for color vision deficiencies.
 CLASS_COLOR_MAP = {"Fraud": PALETTE["red"], "Legit": PALETTE["blue"]}
 
 _axis_style = dict(gridcolor=PALETTE["gridline"], zerolinecolor=PALETTE["baseline"], linecolor=PALETTE["muted"])
@@ -52,7 +48,7 @@ pio.templates.default = "fraud_theme"
 
 
 def comparison_bar_figure(results_df, run_a, run_b):
-    """Diverging bar chart comparing two runs across metrics — the"""
+    """Compare two runs across metrics."""
     row_a = results_df[results_df["run"] == run_a].iloc[0]
     row_b = results_df[results_df["run"] == run_b].iloc[0]
 
@@ -68,8 +64,10 @@ def comparison_bar_figure(results_df, run_a, run_b):
     return fig
 
 
-def fraud_by_hour_figure(df):
-    counts = df[df["Class"] == 1].groupby("hour_of_day").size().reindex(range(24), fill_value=0)
+def fraud_by_hour_figure(fraud_by_hour: dict):
+    """Plot the precomputed hourly fraud counts."""
+    hours = sorted(int(h) for h in fraud_by_hour)
+    counts = pd.Series([fraud_by_hour[str(h)] for h in hours], index=hours)
     fig = px.bar(
         x=counts.index,
         y=counts.values,
@@ -81,7 +79,7 @@ def fraud_by_hour_figure(df):
 
 
 def embedding_scatter_figure(cache, method):
-    """A single real trace (not px.scatter's per-category split) so a"""
+    """Keep points in one trace so clicks map to cache rows."""
     point_colors = np.where(cache["y"] == 1, CLASS_COLOR_MAP["Fraud"], CLASS_COLOR_MAP["Legit"])
     labels = np.where(cache["y"] == 1, "Fraud", "Legit")
 
@@ -117,10 +115,7 @@ def feature_importance_figure(shap_cache, chart_type="bar"):
     ).sort_values("importance", ascending=True)
 
     if chart_type == "treemap":
-        
-        
-        
-        
+        # Set color here so the treemap uses the numeric colorscale.
         fig = px.treemap(
             imp_df,
             path=["feature"],
@@ -143,7 +138,7 @@ def feature_importance_figure(shap_cache, chart_type="bar"):
 
 
 def shap_waterfall_figure(shap_cache, row_idx=0, top_n=15):
-    """Red = pushes the prediction toward fraud, blue = pushes toward"""
+    """Show feature contributions toward fraud or legit."""
     values = shap_cache["shap_values"][row_idx]
     feature_names = shap_cache["feature_names"]
     order = np.argsort(np.abs(values))[::-1][:top_n]
@@ -164,7 +159,7 @@ def shap_waterfall_figure(shap_cache, row_idx=0, top_n=15):
 
 
 def threshold_curve_figure(y_true, y_scores, threshold, curve_type="pr"):
-    """The ROC or PR curve across every possible threshold, with a marker"""
+    """Mark the chosen threshold on the ROC or PR curve."""
     y_pred = (y_scores >= threshold).astype(int)
     tp = int(np.sum((y_pred == 1) & (y_true == 1)))
     fp = int(np.sum((y_pred == 1) & (y_true == 0)))

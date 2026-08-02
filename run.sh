@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Set up, run missing pipeline steps, and start the dashboard.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -39,6 +40,11 @@ fi
 if [ ! -d "results/embedding_cache" ] || [ -z "$(ls -A results/embedding_cache 2>/dev/null)" ]; then
   echo "==> Computing PCA/t-SNE/UMAP embeddings..."
   python3 -m src.embeddings
+fi
+
+if [ ! -f "results/dataset_summary.json" ]; then
+  echo "==> Precomputing dataset summary + live-sim sequence..."
+  python3 -m src.prepare_deploy_artifacts
 fi
 
 echo "==> Starting dashboard at http://localhost:8050"
